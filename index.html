@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Brothers vs Sisters Scoreboard</title>
+<meta name="claude:search" content="A live two-team scoreboard for Brothers and Sisters. A master screen shows both scores large, while phones add or remove points. Two solid colour halves, blue and magenta.">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@700&family=Manrope:wght@500;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+:root{--bg:#0d1230;--card:#171e47;--ink:#f4f6ff;--mute:#9aa4d4;--gold:#ffc83d;color-scheme:dark}
+html,body{min-height:100%}
+body{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;gap:14px;padding:16px;font-family:Manrope,system-ui,sans-serif;color:var(--ink);background:radial-gradient(900px 500px at 0 0,#1d3a8f66,transparent),radial-gradient(900px 500px at 100% 100%,#8f1d6a66,transparent),var(--bg)}
+header{text-align:center;font:700 clamp(1.3rem,4vw,2.4rem) Oswald,sans-serif;letter-spacing:.03em}
+nav{display:flex;gap:4px;padding:4px;background:var(--card);border-radius:40px;width:100%;max-width:440px;margin:auto;margin-block:0}
+button{font:800 1rem Manrope,system-ui,sans-serif;color:inherit;border:0;cursor:pointer;touch-action:manipulation;transition:transform .1s,filter .2s,background .25s}
+button:active{transform:scale(.93)}button:hover{filter:brightness(1.15)}button:disabled{opacity:.4}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+nav button{flex:1;background:none;padding:10px;border-radius:30px;color:var(--mute)}
+nav button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#status{text-align:center;color:var(--mute);font-size:.85rem}
+main{flex:1;display:flex;flex-wrap:wrap;gap:16px}
+section{--c:#3d7bff;position:relative;overflow:hidden;flex:1 1 300px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px 16px;border-radius:24px;border:2px solid var(--c);background:linear-gradient(160deg,color-mix(in srgb,var(--c) 45%,var(--card)),var(--card) 75%);animation:in .6s ease both;transition:box-shadow .4s}
+#sisters{--c:#ff4f9a;animation-delay:.12s}
+section.lead{box-shadow:0 0 50px color-mix(in srgb,var(--c) 70%,transparent)}
+section.lead::before{content:"★ Leading";position:absolute;top:12px;right:14px;color:var(--gold);font-weight:800}
+h2{font:700 clamp(1.8rem,5vw,3.6rem) Oswald,sans-serif}
+output{font:700 clamp(6rem,22vw,17rem)/1.1 Oswald,sans-serif;font-variant-numeric:tabular-nums}
+output.pop{animation:pop .45s ease}
+.float{position:absolute;top:45%;right:12%;font:700 2.5rem Oswald,sans-serif;color:var(--gold);pointer-events:none;animation:up .9s ease forwards}
+.ctl{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;max-width:340px}
+.ctl button{font-size:1.6rem;padding:20px;border-radius:16px;background:var(--c);color:#0d1230}
+.ctl button[data-d="-1"]{background:none;border:2px solid var(--c);color:var(--ink)}
+#bar{height:10px;border-radius:9px;background:#ff4f9a;overflow:hidden}
+#bar i{display:block;height:100%;width:50%;background:#3d7bff;transition:width .6s ease}
+#reset{align-self:center;background:var(--card);padding:12px 22px;border-radius:30px}
+body[data-v=master] .ctl,body[data-v=brothers] #sisters,body[data-v=sisters] #brothers{display:none}
+@keyframes in{from{opacity:0;transform:translateY(30px)}}
+@keyframes pop{40%{transform:scale(1.18);color:var(--gold)}}
+@keyframes up{to{opacity:0;transform:translateY(-110px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.float{display:none}}
+.row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}
+.row button,#rounds button{background:var(--card);padding:12px 18px;border-radius:30px}
+table{width:100%;max-width:520px;margin:auto;border-collapse:collapse;text-align:center}
+td,th{padding:8px;border-bottom:1px solid #ffffff22}
+body:not([data-v=master]) :is(#reset,#rounds,#full){display:none}
+.who{width:240px;height:280px;max-width:100%;object-fit:contain;object-position:bottom;transform-origin:50% 100%}
+#win{position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;background:var(--bg);text-align:center}
+#win[hidden]{display:none}
+#win h1{font:700 clamp(2.2rem,9vw,6rem) Oswald,sans-serif;color:var(--gold)}
+#win .who{width:min(44vw,360px);height:min(55vh,480px)}
+#win button,#finish{background:var(--gold);color:#0d1230;padding:14px 28px;border-radius:30px}
+body.ro :is(nav,.ctl,#undo,#save,#reset,#finish,#close){display:none}
+.clip{height:270px;max-width:100%;border-radius:16px}
+#win .clip{height:55vh}
+.hasclip .who{display:none}
+body.done .ctl{display:none}
+#finish{align-self:center;border:0;font-size:1.4rem;padding:16px 48px}
+.who canvas{width:100%;height:100%;display:block}
+</style>
+</head>
+<body data-v="master">
+<header>Brothers vs Sisters</header>
+<nav><button data-go="master">Master</button><button data-go="brothers">Brothers</button><button data-go="sisters">Sisters</button></nav>
+<p id="status" role="status">Connecting…</p>
+<div class="row"><button id="undo" disabled>Undo</button><button id="full">Full screen</button></div>
+<div id="bar" aria-hidden="true"><i></i></div>
+<main></main>
+<button id="finish" hidden>Finish</button>
+<div id="rounds"><div class="row"><button id="save">Save round</button></div><table><thead><tr><th>Round</th><th>Brothers</th><th>Sisters</th></tr></thead><tbody></tbody></table></div>
+<button id="reset">Reset scores</button>
+<div id="win" hidden><h1></h1><div class="row"></div><button id="close">Close</button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(()=>{
+if(!window.THREE)return;
+const T=THREE,live=new Map();
+const mat=c=>new T.MeshStandardMaterial({color:c,roughness:.6});
+const add=(p,g,c,x=0,y=0,z=0)=>{const m=new T.Mesh(g,mat(c));m.position.set(x,y,z);p.add(m);return m};
+const grp=(p,x,y,z=0)=>{const g=new T.Group();g.position.set(x,y,z);p.add(g);return g};
+const ball=r=>new T.SphereGeometry(r,24,18),tube=(a,b,h)=>new T.CylinderGeometry(a,b,h,20);
+const SKIN=0xf2b98f,HAIR=0x2a1a14;
+function limb(p,x,y,top,low,len,r,end){
+ const a=grp(p,x,y);add(a,ball(r),top);add(a,tube(r,r*.85,len),top,0,-len/2);
+ const b=grp(a,0,-len);add(b,ball(r*.85),low);add(b,tube(r*.85,r*.7,len),low,0,-len/2);
+ add(b,ball(r*1.1),end,0,-len,end===SKIN?0:.05);return[a,b];
+}
+const lathe=(pts)=>new T.LatheGeometry(pts.map(p=>new T.Vector2(p[0],p[1])),32);
+function make(el){
+ const boy=el.dataset.who==="brothers",top=boy?0xf4f4f4:0x93a672,hair=boy?0x3a1f10:0xa8782f;
+ const r=new T.WebGLRenderer({antialias:true,alpha:true});
+ r.setPixelRatio(Math.min(devicePixelRatio,2));
+ r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap;el.appendChild(r.domElement);
+ const scene=new T.Scene(),cam=new T.PerspectiveCamera(33,1,.1,50);
+ cam.position.set(0,2.2,8);cam.lookAt(0,1.7,0);
+ scene.add(new T.HemisphereLight(0xffffff,0x6a6a8a,.95));
+ const sun=new T.DirectionalLight(0xfff1dd,.8);sun.position.set(3,6,4);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
+ const rim=new T.DirectionalLight(boy?0x66aaff:0xff77bb,.9);rim.position.set(-4,3,-3);scene.add(rim);
+ add(scene,tube(1.35,1.45,.1),0x252d66,0,-.12).receiveShadow=true;
+ const all=grp(scene,0,0),hips=grp(all,0,1.5),chest=grp(hips,0,.05);
+ const trunk=add(chest,lathe(boy?[[0,0],[.27,0],[.26,.25],[.36,.62],[.39,.8],[.24,.94],[0,.97]]:[[0,0],[.21,0],[.18,.22],[.29,.55],[.28,.75],[.19,.92],[0,.95]]),top);trunk.scale.z=.68;
+ add(hips,tube(.26,.28,.28),boy?0x17171c:0xc9a27e,0,-.04).scale.z=.7;
+ if(boy){add(hips,tube(.265,.265,.07),0x0a0a0a,0,.09).scale.z=.7;
+  for(const x of[-.09,.09])add(chest,new T.BoxGeometry(.17,.07,.05),0xffffff,x,.9,.22).rotation.z=x>0?.55:-.55;
+  for(let i=0;i<4;i++)add(chest,ball(.018),0xbbbbbb,0,.18+i*.16,.19+i*.02)}
+ else{add(chest,new T.BoxGeometry(.2,.72,.06),0xf7f7f5,0,.45,.17);
+  for(const x of[-.12,.12])add(chest,tube(.022,.022,.78),0x7f9260,x,.44,.2)}
+ add(chest,tube(.11,.13,.2),SKIN,0,1.02);
+ const head=grp(chest,0,1.38);
+ add(head,ball(.33),SKIN).scale.set(.95,1.1,.95);
+ const cap=add(head,new T.SphereGeometry(.355,32,20,0,Math.PI*2,0,Math.PI*.55),hair,0,.06,-.02);cap.rotation.x=-.45;cap.scale.set(1,1.1,1.02);
+ if(boy){for(let i=-2;i<=2;i++)add(head,ball(.12),hair,i*.095,.4-Math.abs(i)*.045,.12).scale.y=.8;
+  const jaw=add(head,new T.SphereGeometry(.338,32,16,0,Math.PI,Math.PI*.66,Math.PI*.34),0x5a3523,0,0,0);jaw.scale.set(.95,1.1,.97);
+  add(head,new T.BoxGeometry(.17,.03,.03),0x4a2a18,0,-.12,.32)}
+ else{add(head,ball(.17),hair,0,.28,-.33);
+  for(const x of[-.33,.33])add(head,new T.TorusGeometry(.09,.01,8,32),0xd4af37,x,-.16,.02)}
+ for(const x of[-.12,.12]){
+  add(head,ball(.062),0xffffff,x,.02,.275).scale.z=.5;add(head,ball(.034),0x2b1608,x,.02,.31);add(head,ball(.009),0xffffff,x+.012,.035,.343);
+  add(head,new T.BoxGeometry(.13,.025,.03),hair,x,.12,.3).rotation.z=x>0?-.1:.1;
+  add(head,ball(.065),SKIN,x*2.65,-.01,0).scale.x=.5;
+ }
+ add(head,ball(.045),0xe5a67e,0,-.07,.315).scale.y=1.3;
+ const lips=add(head,new T.TorusGeometry(.085,.022,10,24,Math.PI),boy?0x9c4a42:0xc92a55,0,-.155,.29);lips.rotation.z=Math.PI;
+ const pants=boy?0x17171c:0xc9a27e,shoe=boy?0x111111:0xdbe8b8;
+ const arms=[-1,1].map(d=>{const l=limb(chest,d*(boy?.43:.33),.8,top,top,.5,boy?.11:.085,SKIN);
+  add(l[1],ball(.04),SKIN,-d*.09,-.52,.04);return l});
+ const legs=[-1,1].map(d=>limb(hips,d*.16,-.08,pants,pants,.68,boy?.135:.11,shoe));
+ legs.forEach(([,k])=>add(k,new T.BoxGeometry(.2,.13,.36),shoe,0,-.7,.09));
+ all.traverse(m=>{if(m.isMesh)m.castShadow=true});
+ return{r,scene,cam,all,hips,chest,head,arms,legs,boy,w:0,h:0,move:0,next:0,last:0};
+}
+// Each step returns target angles; "a"/"b" = left/right arm [x,z,elbowX,elbowZ], "l"/"m" = legs [x,z,knee]
+const STEPS=[
+ (s,c,u)=>({a:[s*.7,-.55-s*.5,-.2,0],b:[-s*.7,.55-s*.5,-.2,0],hx:-s*.22,cz:s*.12}),
+ (s,c,u)=>({a:[0,-2.6-s*.3,-1.2,0],b:[0,2.6-s*.3,-1.2,0],y:u*.18,cz:s*.15,l:[-u*.5,-.15,u*.9]}),
+ (s,c,u)=>({a:[-1.4,.35,-u*.5,0],b:[-1.4,-.35,-u*.5,0],y:u*.12,l:[s>0?-.9*s:0,0,s>0?.2:0],m:[s<0?.9*s:0,0,s<0?.2:0]}),
+ (s,c,u)=>({a:[-1.5+s*.5,-.3,-1.3,0],b:[-.2,1.5+c*.3,0,1.4],cy:s*.45,hx:c*.12}),
+ (s,c,u)=>({a:[.3,-.9,-1.6,0],b:[.3,.9,-1.6,0],cx:u*.3-.05,y:-u*.15,l:[-u*.5,-.25,u*.9],m:[-u*.5,.25,u*.9]}),
+ (s,c,u)=>({a:[-2.2*Math.max(0,s),-.4,-.6,0],b:[-2.2*Math.max(0,-s),.4,-.6,0],cz:-s*.2,l:[0,-Math.max(0,-s)*.5,0],m:[0,Math.max(0,s)*.5,0]}),
+ (s,c,u)=>({a:[0,-1.5,0,s*.9],b:[0,1.5,0,s*.9],hx:s*.15,hz:-s*.15,ry:s*.5}),
+ (s,c,u,t)=>({a:[0,-2.8,0,0],b:[0,2.8,0,0],ry:t*4,y:u*.1})
+];
+function pose(o,t,on){
+ if(on&&t>o.next){o.move=(o.move+1+Math.floor(Math.random()*(STEPS.length-1)))%STEPS.length;o.next=t+1.6+Math.random()}
+ const s=Math.sin(t*7.5),c=Math.cos(t*7.5),u=Math.abs(s);
+ const p=on?STEPS[o.move](s,c,u,t):{a:[0,-.16,-.15,0],b:[0,.16,-.15,0],ry:0};
+ const k=Math.min(1,(t-o.last)*14);o.last=t;
+ const go=(v,key,to)=>v[key]+=(to-v[key])*k;
+ const{all,hips,chest,head,arms,legs}=o;
+ if(o.move===7&&on)all.rotation.y=p.ry%(Math.PI*2);else{all.rotation.y%=Math.PI*2;go(all.rotation,"y",p.ry||0)}
+ go(all.position,"y",p.y||0);go(hips.position,"x",p.hx||0);go(hips.rotation,"z",p.hz||0);
+ go(chest.rotation,"x",p.cx||0);go(chest.rotation,"y",p.cy||0);go(chest.rotation,"z",p.cz||0);go(head.rotation,"z",on?s*.14:0);
+ arms.forEach(([x,y],i)=>{const v=i?p.b:p.a;go(x.rotation,"x",v[0]);go(x.rotation,"z",v[1]);go(y.rotation,"x",v[2]);go(y.rotation,"z",v[3])});
+ legs.forEach(([x,y],i)=>{const v=(i?p.m:p.l)||[0,0,0];go(x.rotation,"x",v[0]);go(x.rotation,"z",v[1]);go(y.rotation,"x",v[2])});
+}
+function frame(ms){
+ requestAnimationFrame(frame);
+ document.querySelectorAll(".who").forEach(el=>{if(!live.has(el))live.set(el,make(el))});
+ live.forEach((o,el)=>{
+  if(!el.isConnected){o.r.dispose();o.r.forceContextLoss();live.delete(el);return}
+  const w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;
+  if(w!==o.w||h!==o.h){o.w=w;o.h=h;o.r.setSize(w,h,false);o.cam.aspect=w/h;o.cam.updateProjectionMatrix()}
+  pose(o,ms/1000+(o.boy?0:.4),!!el.closest(".dance"));o.r.render(o.scene,o.cam);
+ });
+}
+requestAnimationFrame(frame);
+})();
+</script>
+<script>
+// Unga Firebase database URL
+const DB_URL="PASTE_YOUR_DATABASE_URL_HERE";
+const teams={brothers:"Brothers",sisters:"Sisters"},online=DB_URL.startsWith("https://");
+const $=s=>document.querySelector(s),say=t=>$("#status").textContent=t;
+const url=()=>DB_URL.replace(/\/+$/,"")+"/game.json";
+let game={},armed,history=[];
+const MAX=15,ro=new URLSearchParams(location.search).has("view");
+document.body.classList.toggle("ro",ro);
+const person=k=>`<div class="who" data-who="${k}" role="img" aria-label="${k==="brothers"?"Boy":"Girl"} character"></div>`;
+function winner(){
+ const box=$("#win");
+ if(!game.finish){box.hidden=true;box.dataset.r="";return}
+ const b=total("brothers"),g=total("sisters"),r=b+"-"+g;
+ box.hidden=false;if(box.dataset.r===r)return;box.dataset.r=r;
+ const w=b>g?["brothers"]:g>b?["sisters"]:["brothers","sisters"];
+ $("#win h1").textContent=(w.length>1?"It's a tie! ":teams[w[0]]+" win! ")+r;
+ $("#win .row").innerHTML=w.map(k=>`<div class="dance">${person(k)}</div>`).join("");
+}
+for(const [k,n] of Object.entries(teams))
+ $("main").insertAdjacentHTML("beforeend",`<section id="${k}"><h2>${n}</h2><output>0</output><div class="dancer">${person(k)}</div><div class="ctl">${[-1,1,5,10].map(d=>`<button data-k="${k}" data-d="${d}">${d>0?"+":"−"}${Math.abs(d)}</button>`).join("")}</div></section>`);
+const total=k=>(game.scores||{})[k]||0;
+function render(){
+ for(const k in teams)$(`#${k} output`).textContent=total(k);
+ $("tbody").innerHTML=Object.values(game.rounds||{}).map((r,i)=>`<tr><td>${i+1}</td><td>${Number(r.brothers)||0}</td><td>${Number(r.sisters)||0}</td></tr>`).join("");
+ $("#undo").disabled=!history.length;winner();
+ const done=total("brothers")+total("sisters")>=MAX;
+ document.body.classList.toggle("done",done);$("#finish").hidden=!done;
+}
+async function load(){
+ try{const r=await fetch(url(),{cache:"no-store"});if(!r.ok)throw 0;game=await r.json()||{};render();say("Live")}
+ catch(e){say("Database connect aagala. URL, rules, internet check pannunga.")}
+}
+async function send(patch){
+ if(!online){
+  for(const [path,v] of Object.entries(patch)){
+   const p=path.split("/"),key=p.pop(),o=p.reduce((a,x)=>a[x]=a[x]||{},game);
+   if(v===null)delete o[key];
+   else o[key]=v[".sv"]?(o[key]||0)+v[".sv"].increment:v;
+  }
+  render();return true;
+ }
+ try{const r=await fetch(url(),{method:"PATCH",body:JSON.stringify(patch)});if(!r.ok)throw 0;say("Saved");await load();return true}
+ catch(e){say("Save aagala. Internet, rules check pannunga.");return false}
+}
+const add=(k,d)=>send({["scores/"+k]:{".sv":{increment:d}}});
+function view(){
+ const h=location.hash.slice(1),v=teams[h]&&!ro?h:"master";
+ document.body.dataset.v=v;
+ document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.go===v));
+}
+addEventListener("hashchange",view);view();
+document.addEventListener("click",async e=>{
+ const b=e.target.closest("button");if(!b)return;
+ if(b.dataset.go){location.hash=b.dataset.go;view();return}
+ if(b.id==="full"){document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.();return}
+ if(ro)return;
+ if(b.id==="finish")send({finish:true});
+ else if(b.id==="close")send({finish:null});
+ else if(b.dataset.k){
+  const k=b.dataset.k,d=Math.min(Number(b.dataset.d),MAX-total("brothers")-total("sisters"));
+  if(!d)return;
+  if(total(k)+d<0)return;
+  if(await add(k,d)){history.push([k,d]);render()}
+ }else if(b.id==="undo"){
+  const last=history.pop();
+  if(last&&!await add(last[0],-last[1]))history.push(last);
+  render();
+ }else if(b.id==="save"){
+  const r={};
+  for(const k in teams)r[k]=total(k)-Object.values(game.rounds||{}).reduce((a,x)=>a+(x[k]||0),0);
+  if(r.brothers||r.sisters)send({["rounds/"+Date.now()]:r});
+ }else if(b.id==="reset"){
+  if(armed){clearTimeout(armed);armed=0;b.textContent="Reset scores";history=[];send({scores:null,rounds:null,finish:null})}
+  else{b.textContent="Ellaam azhikka marubadiyum thattunga";armed=setTimeout(()=>{armed=0;b.textContent="Reset scores"},4000)}
+ }
+});
+render();
+if(online){
+ const es=new EventSource(url());
+ es.addEventListener("put",load);es.addEventListener("patch",load);
+ es.onerror=()=>say("Reconnecting…");
+}else say("Test mode: indha device-la mattum maarum. Database URL paste pannunga.");
+</script>
+<script>
+const outs=[...document.querySelectorAll("output")],last=outs.map(o=>+o.textContent);
+new MutationObserver(()=>{
+ outs.forEach((o,i)=>{
+  const d=o.textContent-last[i];if(!d)return;last[i]+=d;
+  o.classList.remove("pop");void o.offsetWidth;o.classList.add("pop");
+  const f=document.createElement("span");f.className="float";f.textContent=(d>0?"+":"")+d;
+  o.parentNode.append(f);setTimeout(()=>f.remove(),900);
+  if(d>0){const c=o.parentNode.querySelector(".dancer");c.classList.add("dance");clearTimeout(c.t);c.t=setTimeout(()=>c.classList.remove("dance"),4000)}
+ });
+ const [b,g]=last,t=b+g;
+ document.querySelector("#bar i").style.width=(t>0?b/t*100:50)+"%";
+ document.querySelector("#brothers").classList.toggle("lead",b>g);
+ document.querySelector("#sisters").classList.toggle("lead",g>b);
+}).observe(document.querySelector("main"),{subtree:true,childList:true,characterData:true});
+</script>
+<script>
+// Unga dance videos: boy1.mp4 ... boy5.mp4, girl1.mp4 ... girl5.mp4 (index.html irukka same edathula)
+(()=>{
+const clips={brothers:[],sisters:[]},last={};
+for(const [k,p] of [["brothers","boy"],["sisters","girl"]])for(let i=1;i<=5;i++){
+ const v=document.createElement("video");v.preload="metadata";
+ v.onloadedmetadata=()=>clips[k].push(p+i+".mp4");v.src=p+i+".mp4";
+}
+function play(box){
+ const who=box.querySelector(".who");if(!who)return;
+ const k=who.dataset.who,list=clips[k];if(!list.length||box.querySelector(".clip"))return;
+ const pool=list.length>1?list.filter(f=>f!==last[k]):list,f=pool[Math.floor(Math.random()*pool.length)];last[k]=f;
+ const v=document.createElement("video");v.className="clip";v.muted=v.loop=v.autoplay=v.playsInline=true;v.src=f;
+ box.classList.add("hasclip");box.append(v);
+}
+const stop=box=>{box.querySelector(".clip")?.remove();box.classList.remove("hasclip")};
+new MutationObserver(ms=>ms.forEach(m=>{
+ if(m.type==="attributes"&&m.target.classList.contains("dancer"))m.target.classList.contains("dance")?play(m.target):stop(m.target);
+ else if(m.target.matches?.("#win .row"))m.target.querySelectorAll(":scope>.dance").forEach(play);
+})).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:["class"]});
+})();
+</script>
+</body>
+</html>
